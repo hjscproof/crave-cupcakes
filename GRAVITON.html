@@ -1,0 +1,1989 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRAVITON — a smarter baseball value engine</title>
+<style>
+/* GRAVITON — Apple-inspired design system
+   Generous spacing, soft rounded surfaces, vibrant accents,
+   dual-layer copy (plain-language + expert). */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  /* Surfaces — warm near-black, stacked translucent layers */
+  --bg:           #0a0a0c;
+  --bg-elev:      #131316;
+  --surface:      rgba(28, 28, 30, 0.86);
+  --surface-2:    rgba(44, 44, 46, 0.78);
+  --surface-3:    rgba(58, 58, 60, 0.66);
+
+  /* Strokes */
+  --hairline:     rgba(255, 255, 255, 0.06);
+  --hairline-2:   rgba(255, 255, 255, 0.10);
+  --stroke:       rgba(255, 255, 255, 0.14);
+
+  /* Labels (Apple HIG-ish) */
+  --label:        rgba(255, 255, 255, 0.96);
+  --label-2:      rgba(235, 235, 245, 0.64);
+  --label-3:      rgba(235, 235, 245, 0.36);
+  --label-4:      rgba(235, 235, 245, 0.20);
+
+  /* Semantic accents — tuned for dark bg, high contrast */
+  --green:        #30D158;
+  --green-soft:   rgba(48, 209, 88, 0.18);
+  --green-dim:    rgba(48, 209, 88, 0.55);
+  --blue:         #0A84FF;
+  --blue-soft:    rgba(10, 132, 255, 0.18);
+  --teal:         #64D2FF;
+  --indigo:       #5E5CE6;
+  --purple:       #BF5AF2;
+  --pink:         #FF375F;
+  --red:          #FF453A;
+  --orange:       #FF9F0A;
+  --orange-soft:  rgba(255, 159, 10, 0.18);
+  --yellow:       #FFD60A;
+
+  /* Accent is swappable via Theme panel */
+  --accent:       var(--green);
+  --accent-soft:  var(--green-soft);
+  --accent-dim:   var(--green-dim);
+
+  /* Radius — Apple-ish: 6/10/14/20/28 */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+
+  /* Shadows — soft, layered */
+  --shadow-1: 0 1px 2px rgba(0,0,0,0.3), 0 0 0 0.5px rgba(255,255,255,0.04) inset;
+  --shadow-2: 0 8px 24px rgba(0,0,0,0.35), 0 0 0 0.5px rgba(255,255,255,0.05) inset;
+  --shadow-accent: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent);
+
+  /* Type */
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(48, 209, 88, 0.06), transparent 60%),
+    radial-gradient(900px 500px at 10% 5%, rgba(10, 132, 255, 0.04), transparent 55%),
+    var(--bg);
+  color: var(--label);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-feature-settings: "ss01", "cv11", "tnum";
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+  line-height: 1.5;
+}
+
+/* ——— Navigation chrome ——— */
+.chrome {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  background: rgba(10, 10, 12, 0.72);
+  border-bottom: 1px solid var(--hairline);
+  height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 0 32px;
+  gap: 28px;
+}
+.brand { display: flex; align-items: center; gap: 12px; min-width: 180px; }
+.brand-mark { color: var(--accent); filter: drop-shadow(0 0 12px color-mix(in oklab, var(--accent) 40%, transparent)); }
+.brand-name {
+  font-family: var(--sans);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-size: 18px;
+}
+.brand-sub {
+  font-family: var(--mono);
+  color: var(--label-3);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-2);
+}
+
+/* Segmented control (iOS-style) */
+.segmented {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--hairline-2);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 2px;
+  box-shadow: var(--shadow-1);
+}
+.segmented button {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--label-2);
+  background: transparent;
+  border: none;
+  padding: 7px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all .18s ease;
+  letter-spacing: -0.01em;
+}
+.segmented button:hover:not(.on) { color: var(--label); }
+.segmented button.on {
+  background: var(--surface-3);
+  color: var(--label);
+  box-shadow: var(--shadow-1);
+}
+
+.chrome-right {
+  margin-left: auto;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--label-2);
+}
+.status-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-2);
+  border-radius: 999px;
+  font-size: 12px;
+}
+.status-dot::before {
+  content: '';
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 12px var(--green), 0 0 0 3px rgba(48,209,88,0.15);
+  animation: pulse 2.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+select.ghost {
+  background: var(--surface);
+  border: 1px solid var(--hairline-2);
+  color: var(--label);
+  font-family: var(--sans);
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' stroke='rgba(255,255,255,0.5)' fill='none' stroke-width='1.5' stroke-linecap='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+/* ——— Layout ——— */
+.container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+@media (max-width: 720px) { .container { padding: 0 20px; } }
+
+.page-head {
+  padding: 56px 0 32px;
+}
+.eyebrow {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--accent-soft);
+  border-radius: 999px;
+}
+.page-title {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 44px;
+  letter-spacing: -0.035em;
+  margin: 0 0 16px;
+  line-height: 1.05;
+  background: linear-gradient(180deg, #fff 0%, rgba(255,255,255,0.72) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.page-sub {
+  color: var(--label-2);
+  max-width: 640px;
+  font-size: 17px;
+  line-height: 1.55;
+  font-weight: 400;
+}
+
+/* ——— Card / panel ——— */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--hairline-2);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  backdrop-filter: blur(20px);
+}
+.card-head {
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label);
+  letter-spacing: -0.005em;
+}
+.card-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--label-3);
+}
+.card-body { padding: 24px; }
+
+/* ——— Leaderboard ——— */
+.lb-controls {
+  display: flex;
+  gap: 16px;
+  padding: 20px 0 28px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ctrl-label {
+  font-size: 12px;
+  color: var(--label-3);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.lb-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.lb-row {
+  display: grid;
+  grid-template-columns: 40px 1fr 72px 110px 90px 150px 150px;
+  gap: 20px;
+  align-items: center;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-2);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+}
+.lb-row:hover {
+  transform: translateY(-1px);
+  border-color: var(--stroke);
+  background: var(--surface-2);
+}
+.lb-row.head {
+  cursor: default;
+  background: transparent;
+  border: none;
+  padding: 0 20px 8px;
+  font-size: 11px;
+  color: var(--label-3);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.lb-row.head:hover { transform: none; background: transparent; }
+
+.rank-badge {
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
+  font-family: var(--mono);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--label-2);
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+.lb-row:first-of-type:not(.head) .rank-badge,
+.lb-row[data-rank="1"] .rank-badge {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 30%, transparent), var(--accent-soft));
+  color: var(--accent);
+}
+
+.player-cell { display: flex; align-items: center; gap: 14px; }
+.avatar {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label);
+  background: linear-gradient(135deg, var(--surface-3), var(--surface-2));
+  border: 1px solid var(--hairline-2);
+  letter-spacing: -0.02em;
+}
+.player-name {
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+  color: var(--label);
+}
+.player-meta {
+  font-size: 12px;
+  color: var(--label-3);
+  margin-top: 2px;
+  font-feature-settings: "tnum";
+}
+
+.role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.role-chip.bat { background: var(--blue-soft); color: var(--blue); }
+.role-chip.pit { background: var(--orange-soft); color: var(--orange); }
+.role-chip::before {
+  content: '';
+  width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor;
+}
+
+.flag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--orange-soft);
+  color: var(--orange);
+  letter-spacing: 0.02em;
+}
+
+.gv-big {
+  font-family: var(--sans);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.gv-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--label-3);
+  text-align: right;
+  margin-top: 2px;
+}
+.delta-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.delta-pill.up { background: var(--green-soft); color: var(--green); }
+.delta-pill.down { background: rgba(255, 69, 58, 0.18); color: var(--red); }
+
+/* ——— Hero (player detail) ——— */
+.hero {
+  padding: 40px 36px;
+  border-radius: var(--r-xl);
+  background:
+    radial-gradient(500px 260px at 85% 0%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+  border: 1px solid var(--hairline-2);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 32px;
+  align-items: end;
+  margin-top: 20px;
+  box-shadow: var(--shadow-2);
+}
+.hero-name {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 56px;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin: 18px 0 14px;
+  background: linear-gradient(180deg, #fff, rgba(255,255,255,0.7));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--label-2);
+  align-items: center;
+}
+.meta-chip {
+  padding: 4px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-2);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--label-2);
+}
+.hero-gv { text-align: right; }
+.hero-gv-label {
+  font-size: 11px;
+  color: var(--label-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.hero-gv-val {
+  font-family: var(--sans);
+  font-size: 88px;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, var(--accent), color-mix(in oklab, var(--accent) 70%, #fff));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-gv-sub {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--label-2);
+  margin-top: 10px;
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+/* ——— Detail grid ——— */
+.detail {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 20px;
+  padding: 24px 0 80px;
+}
+@media (max-width: 1100px) {
+  .detail { grid-template-columns: 1fr; }
+}
+.col { display: flex; flex-direction: column; gap: 20px; }
+
+/* ——— Layer cards — plain + expert ——— */
+.layer-card {
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--hairline);
+  display: grid;
+  grid-template-columns: 48px 1fr 180px;
+  gap: 20px;
+  align-items: center;
+  transition: background .12s;
+}
+.layer-card:last-child { border-bottom: none; }
+.layer-card:hover { background: var(--surface-2); }
+.layer-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--label-2);
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-2);
+  width: 40px; height: 40px;
+  border-radius: 12px;
+  display: grid; place-items: center;
+  letter-spacing: 0;
+}
+.layer-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--label);
+  margin-bottom: 3px;
+}
+.layer-plain {
+  font-size: 13px;
+  color: var(--label-2);
+  line-height: 1.5;
+}
+.layer-tech {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--label-3);
+  margin-top: 6px;
+  letter-spacing: 0;
+  font-feature-settings: "tnum";
+}
+.layer-right { text-align: right; font-family: var(--mono); }
+.layer-val {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--label);
+}
+.layer-contrib {
+  font-size: 12px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.layer-contrib.pos { color: var(--green); }
+.layer-contrib.neg { color: var(--red); }
+.layer-contrib.mut { color: var(--label-3); }
+
+/* ——— Formula box ——— */
+.formula {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--label);
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  padding: 18px 20px;
+  overflow-x: auto;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+.formula .dim { color: var(--label-3); }
+.formula .hi { color: var(--accent); }
+
+/* ——— Plain-english box ——— */
+.plain-box {
+  padding: 14px 18px;
+  background: var(--accent-soft);
+  border-radius: var(--r-sm);
+  font-size: 13.5px;
+  color: var(--label);
+  line-height: 1.55;
+  border-left: 3px solid var(--accent);
+}
+.plain-box strong { font-weight: 600; }
+
+/* ——— Stat KV grid ——— */
+.kv {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--hairline);
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  overflow: hidden;
+}
+.kv-cell {
+  background: var(--surface);
+  padding: 16px 18px;
+}
+.kv-label {
+  font-size: 11px;
+  color: var(--label-3);
+  letter-spacing: 0.02em;
+  font-weight: 500;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.kv-val {
+  font-family: var(--sans);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ——— Narrative ——— */
+.narrative {
+  font-size: 14.5px;
+  color: var(--label);
+  line-height: 1.6;
+  letter-spacing: -0.005em;
+}
+
+/* ——— Banner ——— */
+.banner {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px 20px;
+  margin-top: 18px;
+  background: var(--orange-soft);
+  border: 1px solid rgba(255, 159, 10, 0.3);
+  border-radius: var(--r-md);
+  font-size: 13.5px;
+  color: var(--label);
+}
+.banner-icon {
+  flex: 0 0 auto;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--orange);
+  color: #000;
+  display: grid; place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+  font-family: var(--sans);
+}
+.banner-title { font-weight: 600; color: var(--orange); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2px; }
+
+/* ——— Breadcrumb ——— */
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 0 8px;
+  font-size: 13px;
+  color: var(--label-3);
+}
+.crumb a {
+  color: var(--label-2);
+  text-decoration: none;
+  transition: color .15s;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-2);
+}
+.crumb a:hover { color: var(--label); background: var(--surface-2); }
+
+/* ——— Compare view ——— */
+.compare-head {
+  display: grid;
+  grid-template-columns: 1fr 56px 1fr;
+  gap: 20px;
+  align-items: stretch;
+  padding: 20px 0 28px;
+}
+.picker {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-2);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+}
+.compare-vs {
+  display: grid; place-items: center;
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--label-3);
+}
+.compare-row {
+  display: grid;
+  grid-template-columns: 110px 80px 1fr 80px 110px;
+  align-items: center;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--hairline);
+  gap: 16px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.compare-row:last-child { border-bottom: none; }
+.compare-label {
+  grid-column: 3;
+  text-align: center;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--label-3);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.compare-bar-wrap { grid-column: 3; position: relative; height: 32px; display: flex; align-items: center; justify-content: center; }
+.compare-bar {
+  height: 8px;
+  width: 100%;
+  background: var(--surface-2);
+  border-radius: 999px;
+  position: relative;
+  overflow: hidden;
+}
+.compare-bar .mid {
+  position: absolute;
+  left: 50%; top: -4px; bottom: -4px;
+  width: 1px; background: var(--label-4);
+}
+.compare-bar .left, .compare-bar .right {
+  position: absolute; top: 0; bottom: 0;
+  border-radius: 999px;
+  transition: width .3s ease;
+}
+.compare-bar .left { right: 50%; background: var(--blue); }
+.compare-bar .right { left: 50%; background: var(--green); }
+.compare-val.l { grid-column: 2; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 15px; }
+.compare-val.r { grid-column: 4; text-align: left; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 15px; }
+.compare-name.l { grid-column: 1; text-align: left; font-family: var(--sans); font-size: 12px; color: var(--label-3); letter-spacing: 0.02em; font-weight: 500; }
+.compare-name.r { grid-column: 5; text-align: right; font-family: var(--sans); font-size: 12px; color: var(--label-3); letter-spacing: 0.02em; font-weight: 500; }
+
+/* ——— Methodology ——— */
+.method {
+  padding: 32px 0 80px;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 56px;
+}
+@media (max-width: 900px) {
+  .method { grid-template-columns: 1fr; }
+  .method-toc { position: static !important; }
+}
+.method-toc {
+  position: sticky;
+  top: 90px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.method-toc a {
+  display: block;
+  padding: 10px 16px;
+  font-size: 13px;
+  color: var(--label-2);
+  text-decoration: none;
+  border-radius: 10px;
+  transition: all .15s;
+  font-weight: 500;
+}
+.method-toc a:hover { background: var(--surface); color: var(--label); }
+.method-toc a.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.method section {
+  padding: 32px 0 48px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 0;
+}
+.method section:last-child { border-bottom: none; }
+.method h3 {
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 28px;
+  margin: 0 0 8px;
+  letter-spacing: -0.025em;
+  color: var(--label);
+}
+.method .tag-pill {
+  display: inline-block;
+  padding: 4px 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
+.method .plain-summary {
+  font-size: 17px;
+  color: var(--label);
+  line-height: 1.55;
+  max-width: 68ch;
+  margin: 0 0 18px;
+  font-weight: 400;
+}
+.method .expert-body {
+  font-size: 14px;
+  color: var(--label-2);
+  line-height: 1.65;
+  max-width: 68ch;
+  margin: 0 0 20px;
+}
+
+/* ——— Theme panel ——— */
+.theme-toggle {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--hairline-2);
+  box-shadow: var(--shadow-2);
+  cursor: pointer;
+  display: grid; place-items: center;
+  color: var(--label);
+  z-index: 60;
+  backdrop-filter: blur(20px);
+  transition: transform .2s;
+}
+.theme-toggle:hover { transform: scale(1.05); }
+.theme-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 84px;
+  width: 300px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-2);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  z-index: 60;
+  display: none;
+  backdrop-filter: blur(20px);
+  overflow: hidden;
+}
+.theme-panel.open { display: block; animation: slide-up .22s ease; }
+@keyframes slide-up { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.theme-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.theme-head h4 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+.theme-head button {
+  background: transparent; border: none; color: var(--label-2);
+  cursor: pointer; font-size: 18px; line-height: 1;
+}
+.theme-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.theme-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--label-2); }
+.swatches { display: flex; gap: 8px; }
+.swatch {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--hairline-2);
+  transition: transform .15s;
+}
+.swatch:hover { transform: scale(1.1); }
+.swatch.on { border-color: var(--label); box-shadow: 0 0 0 1px var(--label), 0 0 0 4px rgba(255,255,255,0.1); }
+
+/* ——— Spark & charts ——— */
+.spark { vertical-align: middle; }
+.mini-track {
+  width: 100px;
+  height: 4px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.mini-track > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+/* ——— Footer ——— */
+.footer {
+  padding: 40px 0;
+  border-top: 1px solid var(--hairline);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--label-3);
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 40px;
+}
+
+/* links */
+a { color: var(--accent); text-decoration: none; transition: opacity .15s; }
+a:hover { opacity: 0.8; }
+
+/* quick scrollbar */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--hairline-2); border-radius: 999px; border: 3px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: var(--stroke); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" crossorigin="anonymous"></script>
+
+<script>
+// GRAVITON — 2025 sample player dataset (8 players)
+window.GRAVITON_PLAYERS = [
+  {
+    id: 665742, name: "Aaron Judge", role: "batter", team: "NYY", pos: "RF",
+    age: 33, bats: "R", throws: "R", gv: 9.12, war: 8.1, ranks: { gv: 1, war: 1 },
+    layers: {
+      L1_tensor:     { contrib: +1.92 },
+      L2_manifold:   { percentile: 99, contrib: +1.28, coord: [96.1, 12.4, 17.8, 24.6, 27.1, 23.4, 22.0, 24.8, 59.1, 47.6, 34.2, 18.2, 82.4, 0.71] },
+      L3_sf:         { value: 0.886, contrib_note: "Signal is unusually pure — model is confident his results are skill, not noise." },
+      L4_dqs:        { value: 0.912, percentile: 98, contrib: +1.54 },
+      L5_lwiv:       { raw: 10.1, contrib: +2.41 },
+      L6_ncs:        { value: 1.42, contrib: +0.48 },
+      L7_trajectory: { phase: "late-peak", slope: -0.04, gp3yr: 8.3, contrib: +0.72 }
+    },
+    stats: { pa: 644, avg: ".311", obp: ".449", slg: ".687", woba: ".453", xwoba: ".441", bb_pct: 17.9, k_pct: 24.3, barrel_pct: 23.4, hardhit_pct: 59.1, ev: 96.1, chase: 22.0 },
+    narrative: "Elite across every layer. GRAVITON agrees with WAR here but adds +1.0 of value WAR misses because Judge's huge contact quality lands mostly in leverage moments.",
+    plain: "The best player in the dataset. Hits the ball harder than anyone, walks a ton, and does it when it counts.",
+    gp: { y1: 8.6, y2: 8.4, y3: 7.9, ci_low: 7.1, ci_high: 9.1 }
+  },
+  {
+    id: 660670, name: "Juan Soto", role: "batter", team: "NYM", pos: "RF",
+    age: 26, bats: "L", throws: "L", gv: 8.41, war: 7.5, ranks: { gv: 2, war: 3 },
+    layers: {
+      L1_tensor:     { contrib: +1.74 },
+      L2_manifold:   { percentile: 94, contrib: +0.81, coord: [92.4, 13.1, 14.2, 22.9, 27.4, 15.2, 15.8, 18.4, 52.3, 41.1, 36.7, 22.2, 88.1, 0.74] },
+      L3_sf:         { value: 0.871, contrib_note: "Strong signal — luck contribution is small." },
+      L4_dqs:        { value: 0.923, percentile: 99, contrib: +1.61 },
+      L5_lwiv:       { raw: 9.2, contrib: +2.08 },
+      L6_ncs:        { value: 1.31, contrib: +0.31 },
+      L7_trajectory: { phase: "peak", slope: +0.12, gp3yr: 7.9, contrib: +0.64 }
+    },
+    stats: { pa: 682, avg: ".284", obp: ".431", slg: ".568", woba: ".424", xwoba: ".418", bb_pct: 18.6, k_pct: 17.9, barrel_pct: 17.2, hardhit_pct: 54.2, ev: 92.4, chase: 15.8 },
+    narrative: "Best at-the-plate decision-maker in baseball. Swings at almost nothing outside the zone, crushes anything inside it.",
+    plain: "Baseball's most disciplined hitter. He takes ball four better than anyone alive.",
+    gp: { y1: 8.2, y2: 7.9, y3: 7.6, ci_low: 7.0, ci_high: 8.4 }
+  },
+  {
+    id: 592450, name: "Bobby Witt Jr.", role: "batter", team: "KCR", pos: "SS",
+    age: 25, bats: "R", throws: "R", gv: 7.89, war: 7.4, ranks: { gv: 3, war: 4 },
+    layers: {
+      L1_tensor:     { contrib: +1.51 },
+      L2_manifold:   { percentile: 93, contrib: +0.96, coord: [91.8, 14.2, 11.4, 23.1, 30.7, 13.1, 29.1, 15.4, 52.8, 44.6, 31.9, 23.5, 86.2, 0.69] },
+      L3_sf:         { value: 0.842, contrib_note: "Solid skill signal — higher variance because of aggressive approach." },
+      L4_dqs:        { value: 0.812, percentile: 74, contrib: +0.42 },
+      L5_lwiv:       { raw: 8.4, contrib: +1.91 },
+      L6_ncs:        { value: 1.18, contrib: +0.18 },
+      L7_trajectory: { phase: "development", slope: +0.21, gp3yr: 8.1, contrib: +0.94 }
+    },
+    stats: { pa: 701, avg: ".307", obp: ".362", slg: ".589", woba: ".401", xwoba: ".389", bb_pct: 7.4, k_pct: 18.1, barrel_pct: 14.1, hardhit_pct: 52.8, ev: 91.8, chase: 29.1 },
+    narrative: "Steepest positive trajectory in the dataset. Projected to be the best player in baseball by 2028 if current arc holds.",
+    plain: "A 25-year-old SS still getting better. Best all-around tool player in the league; decisions need to catch up.",
+    gp: { y1: 8.2, y2: 8.3, y3: 8.1, ci_low: 7.0, ci_high: 8.9 }
+  },
+  {
+    id: 665489, name: "Gunnar Henderson", role: "batter", team: "BAL", pos: "SS",
+    age: 24, bats: "L", throws: "R", gv: 7.24, war: 6.9, ranks: { gv: 5, war: 6 },
+    layers: {
+      L1_tensor:     { contrib: +1.38, flags: ["decision quality above contact quality"] },
+      L2_manifold:   { percentile: 89, contrib: +0.72, coord: [91.2, 13.8, 16.1, 22.4, 29.2, 15.9, 24.1, 22.9, 50.9, 42.1, 33.0, 24.9, 81.1, 0.66] },
+      L3_sf:         { value: 0.798, contrib_note: "Sample still widening from his younger baseline." },
+      L4_dqs:        { value: 0.861, percentile: 88, contrib: +0.91 },
+      L5_lwiv:       { raw: 7.8, contrib: +1.68 },
+      L6_ncs:        { value: 1.09, contrib: +0.09 },
+      L7_trajectory: { phase: "development", slope: +0.17, gp3yr: 7.4, contrib: +0.81 }
+    },
+    stats: { pa: 698, avg: ".281", obp: ".368", slg: ".502", woba: ".376", xwoba: ".364", bb_pct: 11.2, k_pct: 22.9, barrel_pct: 13.8, hardhit_pct: 50.9, ev: 91.2, chase: 24.1 },
+    narrative: "Balanced profile. Decisions are better than his contact — a signal that his power tool will catch up soon.",
+    plain: "A young star still growing into his body. Makes smart choices at the plate while his power develops.",
+    gp: { y1: 7.5, y2: 7.6, y3: 7.4, ci_low: 6.2, ci_high: 8.4 }
+  },
+  {
+    id: 808967, name: "Paul Skenes", role: "pitcher", team: "PIT", pos: "SP",
+    age: 23, bats: "R", throws: "R", gv: 7.82, war: 6.8, ranks: { gv: 4, war: 7 },
+    layers: {
+      L1_tensor:     { contrib: +1.68 },
+      L2_manifold:   { percentile: 97, contrib: +1.12, coord: [99.2, 2.1, -4.6, 8.1, 0, 0, 0, 34.1, 22.4, 0, 0, 0, 68.9, 0.91] },
+      L3_sf:         { value: 0.811, contrib_note: "Small career sample — confidence band is widening but signal is strong." },
+      L4_dqs:        { value: 0.902, percentile: 96, contrib: +1.44 },
+      L5_lwiv:       { raw: -9.1, contrib: +2.02 },
+      L6_tcs:        { value: 1.28, contrib: +0.38 },
+      L7_trajectory: { phase: "development", slope: +0.24, gp3yr: 7.6, contrib: +1.08 }
+    },
+    stats: { ip: 187.2, era: 2.14, fip: 2.31, xera: 2.28, siera: 2.74, siera_pctile: 98, k_pct: 31.8, bb_pct: 6.1, whiff_pct: 34.1, hardhit_against: 32.4, velo: 99.2 },
+    narrative: "Best arsenal sequencing in baseball. The splinker-fastball pairing grades at the 98th percentile for how well the two pitches hide each other.",
+    plain: "A 23-year-old with a 100-mph fastball and a splitter that moves like a sinker. Nobody else throws this combination.",
+    gp: { y1: 7.9, y2: 7.6, y3: 7.2, ci_low: 5.8, ci_high: 8.4 }
+  },
+  {
+    id: 668678, name: "Tarik Skubal", role: "pitcher", team: "DET", pos: "SP",
+    age: 28, bats: "L", throws: "L", gv: 8.04, war: 7.2, ranks: { gv: 3, war: 5 },
+    layers: {
+      L1_tensor:     { contrib: +1.81 },
+      L2_manifold:   { percentile: 96, contrib: +1.02, coord: [97.4, 2.3, -3.1, 7.8, 0, 0, 0, 33.2, 26.4, 0, 0, 0, 69.8, 0.88] },
+      L3_sf:         { value: 0.889, contrib_note: "Mature profile — model assigns almost all results to skill." },
+      L4_dqs:        { value: 0.894, percentile: 93, contrib: +1.31 },
+      L5_lwiv:       { raw: -9.4, contrib: +2.12 },
+      L6_tcs:        { value: 1.24, contrib: +0.34 },
+      L7_trajectory: { phase: "peak", slope: +0.03, gp3yr: 7.4, contrib: +0.62 }
+    },
+    stats: { ip: 201.1, era: 2.39, fip: 2.48, xera: 2.51, siera: 2.81, siera_pctile: 96, k_pct: 30.4, bb_pct: 4.9, whiff_pct: 33.2, hardhit_against: 30.9, velo: 97.4 },
+    narrative: "Most mature signal among elite starters. Tight confidence bands mean his future looks nearly identical to his present.",
+    plain: "The reigning Cy Young winner, in his prime. Everything he throws works, and the results are boringly consistent.",
+    gp: { y1: 7.8, y2: 7.4, y3: 7.0, ci_low: 6.4, ci_high: 7.9 }
+  },
+  {
+    id: 592789, name: "Zack Wheeler", role: "pitcher", team: "PHI", pos: "SP",
+    age: 35, bats: "R", throws: "R", gv: 6.91, war: 6.4, ranks: { gv: 7, war: 8 },
+    layers: {
+      L1_tensor:     { contrib: +1.54 },
+      L2_manifold:   { percentile: 91, contrib: +0.78, coord: [95.1, 1.9, -2.8, 7.1, 0, 0, 0, 29.2, 22.1, 0, 0, 0, 71.2, 0.82] },
+      L3_sf:         { value: 0.872, contrib_note: "Veteran baseline — confidence bands are tight." },
+      L4_dqs:        { value: 0.881, percentile: 91, contrib: +1.21 },
+      L5_lwiv:       { raw: -8.1, contrib: +1.78 },
+      L6_tcs:        { value: 1.19, contrib: +0.26 },
+      L7_trajectory: { phase: "late-decline", slope: -0.14, gp3yr: 5.8, contrib: -0.21 }
+    },
+    stats: { ip: 196.0, era: 2.71, fip: 2.92, xera: 2.89, siera: 3.08, siera_pctile: 91, k_pct: 27.4, bb_pct: 5.6, whiff_pct: 29.2, hardhit_against: 33.8, velo: 95.1 },
+    narrative: "Late-career apex. Still top-10, but the age curve is starting to engage — model expects a real drop over three years.",
+    plain: "A 35-year-old ace still pitching like it. The model sees signs of decline ahead.",
+    gp: { y1: 6.2, y2: 5.7, y3: 5.4, ci_low: 4.1, ci_high: 6.2 }
+  },
+  {
+    id: 605151, name: "Emmanuel Clase", role: "pitcher", team: "CLE", pos: "RP",
+    age: 27, bats: "R", throws: "R", gv: 3.42, war: 2.4, ranks: { gv: 12, war: 14 },
+    layers: {
+      L1_tensor:     { contrib: +0.81 },
+      L2_manifold:   { percentile: 99, contrib: +1.41, coord: [99.4, 1.1, -3.4, 6.2, 0, 0, 0, 32.1, 26.8, 0, 0, 0, 66.1, 0.79] },
+      L3_sf:         { value: 0.862, contrib_note: "Tight signal despite low innings — cutter shape is the most repeatable in baseball." },
+      L4_dqs:        { value: 0.876, percentile: 90, contrib: +0.71 },
+      L5_lwiv:       { raw: -6.1, contrib: +1.41 },
+      L6_tcs:        { value: 0.92, contrib: -0.08 },
+      L7_trajectory: { phase: "peak", slope: 0.00, gp3yr: 3.1, contrib: +0.18 }
+    },
+    stats: { ip: 67.1, era: 1.89, fip: 2.14, xera: 2.02, siera: 2.48, siera_pctile: 94, k_pct: 29.1, bb_pct: 4.1, whiff_pct: 32.1, hardhit_against: 28.4, velo: 99.4 },
+    narrative: "WAR undersells closers; GV gives Clase +1.0 because every pitch occurs in a high-leverage state.",
+    plain: "The best closer in baseball. One pitch, thrown at 100 mph, in the biggest moments only.",
+    gp: { y1: 3.2, y2: 3.1, y3: 2.9, ci_low: 2.1, ci_high: 3.8 }
+  }
+];
+</script>
+
+<script type="text/babel" data-presets="react">
+/* ——— Helpers ——— */
+const fmt = {
+  gv: (v) => v.toFixed(2),
+  sgn: (v, d=2) => (v >= 0 ? '+' : '') + v.toFixed(d),
+  n:   (v, d=2) => v.toFixed(d),
+};
+const initials = (name) => name.split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase();
+
+const BrandMark = ({ size = 26 }) => (
+  <svg width={size} height={size} viewBox="0 0 26 26" fill="none">
+    <circle cx="13" cy="13" r="11" stroke="currentColor" strokeWidth="1.2" opacity="0.25"/>
+    <circle cx="13" cy="13" r="7" stroke="currentColor" strokeWidth="1.2" opacity="0.5"/>
+    <circle cx="13" cy="13" r="3" fill="currentColor"/>
+    <line x1="1" y1="13" x2="25" y2="13" stroke="currentColor" strokeWidth="0.6" opacity="0.2"/>
+    <line x1="13" y1="1" x2="13" y2="25" stroke="currentColor" strokeWidth="0.6" opacity="0.2"/>
+  </svg>
+);
+
+const Spark = ({ points, w = 70, h = 22, stroke = 'currentColor' }) => {
+  const min = Math.min(...points), max = Math.max(...points);
+  const rng = max - min || 1;
+  const step = w / (points.length - 1);
+  const pts = points.map((p, i) => [i * step, h - ((p - min) / rng) * h]);
+  const d = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const last = pts[pts.length - 1];
+  return (
+    <svg className="spark" width={w} height={h} style={{ color: stroke }}>
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+      <circle cx={last[0]} cy={last[1]} r="2" fill="currentColor"/>
+    </svg>
+  );
+};
+
+/* Sparkbar signature: 7 tiny positive/negative bars */
+const Signature = ({ p, w = 110, h = 24 }) => {
+  const sig = [
+    p.layers.L1_tensor.contrib,
+    p.layers.L2_manifold.contrib,
+    (p.layers.L3_sf.value - 0.5) * 4,
+    p.layers.L4_dqs.contrib,
+    p.layers.L5_lwiv.contrib,
+    (p.layers.L6_ncs ?? p.layers.L6_tcs).contrib,
+    p.layers.L7_trajectory.contrib,
+  ];
+  const max = 2.5;
+  const barW = 10;
+  const gap = (w - barW * 7) / 6;
+  return (
+    <svg width={w} height={h}>
+      {sig.map((v, i) => {
+        const bh = Math.min(h/2, (Math.abs(v) / max) * (h/2));
+        const up = v >= 0;
+        const x = i * (barW + gap);
+        return (
+          <rect key={i} x={x} y={up ? h/2 - bh : h/2} rx="2" ry="2"
+            width={barW} height={Math.max(2, bh)}
+            fill={up ? 'var(--green)' : 'var(--red)'}
+            opacity={0.88}/>
+        );
+      })}
+      <line x1={0} x2={w} y1={h/2} y2={h/2} stroke="var(--hairline-2)" strokeWidth="0.6"/>
+    </svg>
+  );
+};
+
+Object.assign(window, { fmt, initials, BrandMark, Spark, Signature });
+</script>
+
+<script type="text/babel" data-presets="react">
+/* ——— Chrome ——— */
+const Chrome = ({ tab, setTab, season, setSeason }) => {
+  const tabs = [
+    ['leaderboard', 'Leaderboard'],
+    ['player',      'Player'],
+    ['compare',     'Compare'],
+    ['method',      'How it works'],
+  ];
+  return (
+    <div className="chrome">
+      <div className="brand">
+        <BrandMark />
+        <div className="brand-name">GRAVITON</div>
+        <div className="brand-sub">v1.0 · 2025</div>
+      </div>
+      <div className="segmented">
+        {tabs.map(([id, label]) => (
+          <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="chrome-right">
+        <span className="status-dot">live · 3.2M obs</span>
+        <select className="ghost" value={season} onChange={(e) => setSeason(Number(e.target.value))}>
+          <option value={2025}>Season 2025</option>
+          <option value={2024} disabled>2024 (archived)</option>
+        </select>
+      </div>
+    </div>
+  );
+};
+window.Chrome = Chrome;
+</script>
+
+<script type="text/babel" data-presets="react">
+/* ——— Leaderboard ——— */
+const Leaderboard = ({ players, filter, setFilter, sort, setSort, onPick }) => {
+  const filtered = players.filter(p => filter === 'all' ? true : p.role === filter);
+  const sorted = [...filtered].sort((a, b) => {
+    if (sort === 'gv') return b.gv - a.gv;
+    if (sort === 'war') return b.war - a.war;
+    if (sort === 'delta') return (b.gv - b.war) - (a.gv - a.war);
+    return 0;
+  });
+
+  return (
+    <div className="container">
+      <div className="page-head">
+        <div className="eyebrow">2025 · n = 8 sample players</div>
+        <h1 className="page-title">Who is actually the most valuable player?</h1>
+        <p className="page-sub">
+          GRAVITON ranks players by the value they <em>actually created</em>, not just box-score events.
+          It separates skill from luck, weights moments by how much they mattered, and tracks how each
+          skill is trending over time.
+        </p>
+      </div>
+
+      <div className="lb-controls">
+        <span className="ctrl-label">Role</span>
+        <div className="segmented">
+          <button className={filter==='all' ? 'on' : ''} onClick={() => setFilter('all')}>All</button>
+          <button className={filter==='batter' ? 'on' : ''} onClick={() => setFilter('batter')}>Batters</button>
+          <button className={filter==='pitcher' ? 'on' : ''} onClick={() => setFilter('pitcher')}>Pitchers</button>
+        </div>
+        <span className="ctrl-label" style={{ marginLeft: 12 }}>Sort</span>
+        <div className="segmented">
+          <button className={sort==='gv' ? 'on' : ''} onClick={() => setSort('gv')}>Value (GV)</button>
+          <button className={sort==='war' ? 'on' : ''} onClick={() => setSort('war')}>Classic WAR</button>
+          <button className={sort==='delta' ? 'on' : ''} onClick={() => setSort('delta')}>Biggest gap</button>
+        </div>
+      </div>
+
+      <div className="lb-grid">
+        <div className="lb-row head">
+          <div>#</div>
+          <div>Player</div>
+          <div>Role</div>
+          <div>Value · GV</div>
+          <div>vs WAR</div>
+          <div>7-layer signature</div>
+          <div>Trend (3y)</div>
+        </div>
+        {sorted.map((p, i) => {
+          const delta = p.gv - p.war;
+          return (
+            <div className="lb-row" key={p.id} data-rank={i+1} onClick={() => onPick(p.id)}>
+              <div className="rank-badge">{String(i + 1).padStart(2, '0')}</div>
+              <div className="player-cell">
+                <div className="avatar">{initials(p.name)}</div>
+                <div>
+                  <div className="player-name">{p.name}</div>
+                  <div className="player-meta">{p.team} · {p.pos} · age {p.age} · {p.bats}/{p.throws}</div>
+                </div>
+              </div>
+              <div>
+                <span className={'role-chip ' + (p.role === 'batter' ? 'bat' : 'pit')}>
+                  {p.role === 'batter' ? 'Batter' : 'Pitcher'}
+                </span>
+                {p.layers.L1_tensor.flags && <span className="flag-chip">watch</span>}
+              </div>
+              <div>
+                <div className="gv-big">{fmt.gv(p.gv)}</div>
+                <div className="gv-sub">rank #{p.ranks.gv}</div>
+              </div>
+              <div>
+                <span className={'delta-pill ' + (delta >= 0 ? 'up' : 'down')}>
+                  {fmt.sgn(delta)}
+                </span>
+                <div className="gv-sub" style={{ marginTop: 4 }}>WAR {fmt.gv(p.war)}</div>
+              </div>
+              <div>
+                <Signature p={p} />
+                <div className="gv-sub" style={{ marginTop: 4, textAlign: 'left' }}>L1 · L2 · L3 · L4 · L5 · L6 · L7</div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Spark points={[p.gp.y1, p.gp.y2, p.gp.y3]} w={64} h={22}
+                  stroke={p.layers.L7_trajectory.slope >= 0 ? 'var(--green)' : 'var(--orange)'} />
+                <div>
+                  <div className="gv-big" style={{ fontSize: 15 }}>{fmt.gv(p.gp.y3)}</div>
+                  <div className="gv-sub" style={{ textAlign: 'left' }}>{p.layers.L7_trajectory.phase}</div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+window.Leaderboard = Leaderboard;
+</script>
+
+<script type="text/babel" data-presets="react">
+/* ——— Player detail ——— */
+
+const LAYER_META = {
+  L1: { n: '01', name: 'Situation Value', plain: 'How much the moment mattered. A home run in a tie game counts more than one in a blowout.', tech: 'T ∈ ℝ^(8×3×21) · leverage-weighted state tensor' },
+  L2: { n: '02', name: 'Skill Fingerprint', plain: 'Where this player sits in a 14-dimension map of every measurable baseball skill.', tech: 'M_P ⊂ ℝ¹⁴ · geodesic percentile rank' },
+  L3: { n: '03', name: 'Signal vs Luck', plain: 'What fraction of their results are repeatable skill vs. noise. Higher = more real.', tech: 'SF = Var(skill) / (Var(skill) + Var(luck)) · Kalman filter' },
+  L4: { n: '04', name: 'Decision Quality', plain: 'How close their swings or pitches come to the mathematically optimal choice.', tech: 'DQS = 1 − KL(D_actual ‖ D_optimal) / H(D_optimal)' },
+  L5: { n: '05', name: 'Clutch Contribution', plain: 'Their total production, weighted by how important each moment was.', tech: 'LWIV = LI · IV · SF · (ΔRE + α·ΔWP)' },
+  L6: { n: '06', name: 'Network Effect', plain: 'How much they lift teammates (batters) or how well pitches play off each other (pitchers).', tech: 'PageRank over lineup graph · d = 0.85' },
+  L7: { n: '07', name: 'Career Arc', plain: 'Where their trajectory is pointing — growing, peaking, or declining.', tech: 'dS/dt = a(t)·S − b(t)·S² − c(t)·S·I(t)' },
+};
+
+const PlayerDetail = ({ p, onBack, onCompare }) => {
+  if (!p) return null;
+  const ncs = p.layers.L6_ncs ?? p.layers.L6_tcs;
+  const flag = p.layers.L1_tensor.flags?.[0];
+
+  return (
+    <div className="container">
+      <div className="crumb">
+        <a href="#" onClick={(e) => { e.preventDefault(); onBack(); }}>← Leaderboard</a>
+        <span>/</span>
+        <span style={{ color: 'var(--label-2)' }}>Player · {p.id}</span>
+        <a href="#" onClick={(e) => { e.preventDefault(); onCompare(); }} style={{ marginLeft: 'auto' }}>
+          Compare →
+        </a>
+      </div>
+
+      <Hero p={p} />
+
+      {flag && (
+        <div className="banner">
+          <div className="banner-icon">!</div>
+          <div>
+            <div className="banner-title">Watch signal</div>
+            <div>Cross-layer coherence flag — {flag}. The model is calling attention to a gap between signals that usually move together.</div>
+          </div>
+        </div>
+      )}
+
+      <div className="detail">
+        <div className="col">
+          <LayerCards p={p} />
+          <PlainNarrative p={p} />
+          <MasterFormula p={p} />
+          {p.role === 'batter' ? <ManifoldCard p={p} /> : <ArsenalCard p={p} />}
+        </div>
+        <div className="col">
+          <TrajectoryCard p={p} />
+          <StatsCard p={p} />
+          <NarrativeCard p={p} />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const Hero = ({ p }) => {
+  const delta = p.gv - p.war;
+  return (
+    <div className="hero">
+      <div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className={'role-chip ' + (p.role === 'batter' ? 'bat' : 'pit')}>
+            {p.role === 'batter' ? 'Batter' : 'Pitcher'}
+          </span>
+          <span className="meta-chip">#{p.ranks.gv} in GV</span>
+          <span className="meta-chip">#{p.ranks.war} in WAR</span>
+          <span className="meta-chip">Phase: {p.layers.L7_trajectory.phase}</span>
+        </div>
+        <h1 className="hero-name">{p.name}</h1>
+        <div className="hero-meta">
+          <span className="meta-chip">{p.team}</span>
+          <span className="meta-chip">{p.pos}</span>
+          <span className="meta-chip">Age {p.age}</span>
+          <span className="meta-chip">{p.bats}/{p.throws}</span>
+        </div>
+      </div>
+      <div className="hero-gv">
+        <div className="hero-gv-label">GRAVITON Value</div>
+        <div className="hero-gv-val">{fmt.gv(p.gv)}</div>
+        <div className="hero-gv-sub">
+          <span className="meta-chip">WAR {fmt.gv(p.war)}</span>
+          <span className={'delta-pill ' + (delta >= 0 ? 'up' : 'down')}>
+            {fmt.sgn(delta)} gap
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const LayerCards = ({ p }) => {
+  const rows = [
+    { k: 'L1', val: null,                                      contrib: p.layers.L1_tensor.contrib,      note: null },
+    { k: 'L2', val: 'Top ' + (100 - p.layers.L2_manifold.percentile) + '%', contrib: p.layers.L2_manifold.contrib, note: null },
+    { k: 'L3', val: (p.layers.L3_sf.value * 100).toFixed(0) + '% signal', contrib: null,                note: p.layers.L3_sf.contrib_note },
+    { k: 'L4', val: 'Top ' + (100 - p.layers.L4_dqs.percentile) + '%',     contrib: p.layers.L4_dqs.contrib, note: null },
+    { k: 'L5', val: fmt.sgn(p.layers.L5_lwiv.raw, 1),          contrib: p.layers.L5_lwiv.contrib,        note: null },
+    { k: 'L6', val: fmt.n((p.layers.L6_ncs ?? p.layers.L6_tcs).value, 2) + '×', contrib: (p.layers.L6_ncs ?? p.layers.L6_tcs).contrib, note: null },
+    { k: 'L7', val: fmt.sgn(p.layers.L7_trajectory.slope, 2) + ' /yr', contrib: p.layers.L7_trajectory.contrib, note: null },
+  ];
+  return (
+    <div className="card">
+      <div className="card-head">
+        <div className="card-title">Where the value comes from</div>
+        <div className="card-meta">Σ → GV {fmt.gv(p.gv)}</div>
+      </div>
+      <div>
+        {rows.map(r => {
+          const m = LAYER_META[r.k];
+          return (
+            <div className="layer-card" key={r.k}>
+              <div className="layer-num">{m.n}</div>
+              <div>
+                <div className="layer-title">{m.name}</div>
+                <div className="layer-plain">{r.note || m.plain}</div>
+                <div className="layer-tech">{m.tech}</div>
+              </div>
+              <div className="layer-right">
+                <div className="layer-val">{r.val ?? '—'}</div>
+                <div className={'layer-contrib ' + (r.contrib == null ? 'mut' : r.contrib >= 0 ? 'pos' : 'neg')}>
+                  {r.contrib == null ? 'multiplier' : fmt.sgn(r.contrib) + ' value'}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const PlainNarrative = ({ p }) => (
+  <div className="plain-box">
+    <strong>In plain English —</strong> {p.plain}
+  </div>
+);
+
+const MasterFormula = ({ p }) => {
+  const ncs = p.layers.L6_ncs ?? p.layers.L6_tcs;
+  const line = p.role === 'batter'
+    ? 'GV_batter  = average over every plate appearance of:\n              (clutch value) × (decision quality) × (lineup effect) × (recency)'
+    : 'GV_pitcher = average over every pitch of:\n              −(clutch value) × (decision quality) × (arsenal effect) × (recency)';
+  const subst = p.role === 'batter'
+    ? `GV  =  mean over ${p.stats.pa} PAs of  LWIV · DQS · NCS · e^(−γΔt)\n    =  mean of  ${fmt.n(p.layers.L5_lwiv.raw / 10, 3)} · ${fmt.n(p.layers.L4_dqs.value, 3)} · ${fmt.n(ncs.value, 2)} · e^(−γΔt)`
+    : `GV  =  mean over ~${Math.round((p.stats.ip ?? 180) * 4.1)} pitches of  −LWIV · DQS · TCS · e^(−γΔt)\n    =  mean of  ${fmt.n(-p.layers.L5_lwiv.raw / 10, 3)} · ${fmt.n(p.layers.L4_dqs.value, 3)} · ${fmt.n(ncs.value, 2)} · e^(−γΔt)`;
+  return (
+    <div className="card">
+      <div className="card-head">
+        <div className="card-title">Master formula</div>
+        <div className="card-meta">γ = ln(2) / 60 days</div>
+      </div>
+      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="plain-box">
+          {p.role === 'batter'
+            ? <>Every PA gets a score for how much it mattered, scaled by how smart the swing was, adjusted for their lineup slot. Recent PAs count more than old ones.</>
+            : <>Every pitch gets a score for how much it <em>suppressed</em> what a batter would have done, scaled by pitch smarts and arsenal sequencing. Recent pitches count more.</>}
+        </div>
+        <div className="formula">{line}
+
+{subst}
+    =  <span className="hi">{fmt.gv(p.gv)}</span></div>
+      </div>
+    </div>
+  );
+};
+
+const ManifoldCard = ({ p }) => {
+  const dims = ['EV μ','EV σ','LA μ','LA σ','Sprint','Barrel','Chase','Whiff','HardHit','Pull','Center','Oppo','ZContact','PitchDiff'];
+  const v = p.layers.L2_manifold.coord;
+  const maxes = [100,20,25,35,30,25,35,35,65,55,45,30,95,1];
+  const norm = v.map((x, i) => Math.max(0, Math.min(1, x / maxes[i])));
+  norm[6] = 1 - norm[6];
+  norm[7] = 1 - norm[7];
+  const cx = 230, cy = 200, R = 160;
+  const n = dims.length;
+  const pt = (i, r) => {
+    const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  };
+  const rings = [0.25, 0.5, 0.75, 1].map(k => {
+    const d = dims.map((_, i) => pt(i, R * k).join(',')).join(' ');
+    return <polygon key={k} points={d} fill="none" stroke="var(--hairline-2)" strokeWidth="0.7"/>;
+  });
+  const spokes = dims.map((_, i) => {
+    const [x, y] = pt(i, R);
+    return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--hairline)" strokeWidth="0.5"/>;
+  });
+  const path = norm.map((k, i) => pt(i, R * k).join(',')).join(' ');
+  const labels = dims.map((d, i) => {
+    const [x, y] = pt(i, R + 18);
+    return (
+      <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="middle"
+        fontFamily="var(--sans)" fontSize="10" fontWeight="500" fill="var(--label-3)">{d}</text>
+    );
+  });
+  return (
+    <div className="card">
+      <div className="card-head">
+        <div className="card-title">Skill fingerprint</div>
+        <div className="card-meta">14 dimensions · top {100 - p.layers.L2_manifold.percentile}%</div>
+      </div>
+      <div className="card-body">
+        <div className="plain-box" style={{ marginBottom: 20 }}>
+          Each spoke is one measurable skill. The shape shows this player's strengths (far out) and weaknesses (close in).
+        </div>
+        <svg width="100%" height="420" viewBox="0 0 460 420" style={{ maxWidth: '100%' }}>
+          {rings}{spokes}
+          <polygon points={path} fill="var(--accent)" fillOpacity="0.18" stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round"/>
+          {norm.map((k, i) => {
+            const [x, y] = pt(i, R * k);
+            return <circle key={i} cx={x} cy={y} r="3" fill="var(--accent)"/>;
+          })}
+          {labels}
+        </svg>
+      </div>
+    </div>
+  );
+};
+
+const ArsenalCard = ({ p }) => {
+  const pitches = [
+    { name: 'Fastball',  short: 'FF', velo: p.stats.velo, usage: 38, col: 'var(--accent)' },
+    { name: 'Splitter',  short: 'SPL', velo: p.stats.velo - 9, usage: 24, col: 'var(--blue)' },
+    { name: 'Slider',    short: 'SL', velo: p.stats.velo - 11, usage: 20, col: 'var(--orange)' },
+    { name: 'Changeup',  short: 'CH', velo: p.stats.velo - 13, usage: 11, col: 'var(--purple)' },
+    { name: 'Curveball', short: 'CU', velo: p.stats.velo - 16, usage:  7, col: 'var(--pink)' },
+  ];
+  return (
+    <div className="card">
+      <div className="card-head">
+        <div className="card-title">Pitch arsenal</div>
+        <div className="card-meta">top {100 - p.layers.L2_manifold.percentile}%</div>
+      </div>
+      <div className="card-body">
+        <div className="plain-box" style={{ marginBottom: 20 }}>
+          Every pitch plotted by velocity (x) and how often it's thrown (size). Pitches that look alike early but break late score higher on the network layer.
+        </div>
+        <svg width="100%" height="240" viewBox="0 0 560 240">
+          <line x1="30" y1="200" x2="530" y2="200" stroke="var(--hairline-2)"/>
+          {[80, 85, 90, 95, 100].map(v => {
+            const x = 30 + ((v - 80) / 20) * 500;
+            return (
+              <g key={v}>
+                <line x1={x} y1="196" x2={x} y2="204" stroke="var(--hairline-2)"/>
+                <text x={x} y="220" textAnchor="middle" fontFamily="var(--sans)" fontSize="11" fontWeight="500" fill="var(--label-3)">{v}</text>
+              </g>
+            );
+          })}
+          <text x="30" y="236" fontFamily="var(--sans)" fontSize="10" fontWeight="500" fill="var(--label-3)">VELOCITY · MPH</text>
+          {pitches.map((pt, i) => {
+            const x = 30 + ((pt.velo - 80) / 20) * 500;
+            const r = 14 + pt.usage * 0.6;
+            const y = 110 - i * 3;
+            return (
+              <g key={pt.short}>
+                <circle cx={x} cy={y} r={r} fill={pt.col} fillOpacity="0.16" stroke={pt.col} strokeWidth="1.5"/>
+                <text x={x} y={y + 3} textAnchor="middle" fontFamily="var(--sans)" fontSize="11" fontWeight="700" fill={pt.col}>{pt.short}</text>
+                <text x={x} y={y + r + 15} textAnchor="middle" fontFamily="var(--sans)" fontSize="10" fill="var(--label-3)">{pt.usage}%</text>
+              </g>
+            );
+          })}
+        </svg>
+        <div style={{ fontSize: 13, color: 'var(--label-2)', marginTop: 12, lineHeight: 1.5 }}>
+          Arsenal synergy score <strong style={{ color: 'var(--label)' }}>{fmt.n((p.layers.L6_tcs ?? {value: 1}).value, 2)}×</strong> —
+          how well each pitch hides the others. Average pitcher = 1.00×.
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const TrajectoryCard = ({ p }) => {
+  const t = p.layers.L7_trajectory;
+  const now = p.gv;
+  const curve = [];
+  for (let i = -3; i <= 3; i += 0.25) {
+    const v = now + t.slope * i - 0.04 * Math.max(0, i) * Math.max(0, i);
+    curve.push([i, v]);
+  }
+  const w = 320, h = 170;
+  const ys = curve.map(c => c[1]);
+  const xmin = -3, xmax = 3;
+  const ymin = Math.min(...ys, p.gp.ci_low) - 0.5;
+  const ymax = Math.max(...ys, p.gp.ci_high) + 0.5;
+  const X = x => ((x - xmin) / (xmax - xmin)) * w;
+  const Y = y => h - ((y - ymin) / (ymax - ymin)) * h;
+  const pathD = curve.map((c, i) => (i === 0 ? 'M' : 'L') + X(c[0]) + ',' + Y(c[1])).join(' ');
+  const ciTop = curve.filter(c => c[0] >= 0).map((c, i) => (i === 0 ? 'M' : 'L') + X(c[0]) + ',' + Y(Math.min(ymax, c[1] + 0.7)));
+  const ciBot = curve.filter(c => c[0] >= 0).slice().reverse().map((c) => 'L' + X(c[0]) + ',' + Y(Math.max(ymin, c[1] - 0.7)));
+  const ciPath = [...ciTop, ...ciBot, 'Z'].join(' ');
+
+  return (
+    <div className="card">
+      <div className="card-head">
+        <div className="card-title">Career arc</div>
+        <div className="card-meta">Proj. 3-yr avg · {fmt.gv(t.gp3yr)}</div>
+      </div>
+      <div className="card-body">
+        <div className="plain-box" style={{ marginBottom: 16, fontSize: 13 }}>
+          Where the model expects this player to be in three years. Shaded area is the uncertainty band.
+        </div>
+        <svg width="100%" viewBox={`0 0 ${w} ${h + 30}`}>
+          {[0, 2, 4, 6, 8].map(g => {
+            const y = Y(g);
+            if (y < 0 || y > h) return null;
+            return (
+              <g key={g}>
+                <line x1={0} x2={w} y1={y} y2={y} stroke="var(--hairline)" strokeWidth="0.5"/>
+                <text x={w - 2} y={y - 3} textAnchor="end" fontSize="9" fill="var(--label-3)" fontFamily="var(--mono)">{g}</text>
+              </g>
+            );
+          })}
+          <line x1={X(0)} x2={X(0)} y1={0} y2={h} stroke="var(--hairline-2)" strokeDasharray="3 3"/>
+          <path d={ciPath} fill="var(--accent)" fillOpacity="0.12"/>
+          <path d={pathD} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round"/>
+          <circle cx={X(0)} cy={Y(now)} r="5" fill="var(--accent)" stroke="var(--bg)" strokeWidth="2"/>
+          {[[-3, '-3y'], [0, 'now'], [3, '+3y']].map(([x, lbl]) => (
+            <text key={lbl} x={X(x)} y={h + 16} textAnchor="middle" fontFamily="var(--sans)" fontWeight="500" fontSize="11" fill="var(--label-2)">{lbl}</text>
+          ))}
+        </svg>
+        <div style={{ marginTop: 18, display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, fontSize: 13 }}>
+          <span style={{ color: 'var(--label-2)' }}>Growth rate a(t)</span>
+          <span style={{ color: t.slope > 0 ? 'var(--green)' : 'var(--orange)', fontWeight: 600 }}>
+            {t.slope > 0 ? 'active' : 'attenuated'}
+          </span>
+          <span style={{ color: 'var(--label-2)' }}>Age-related decay</span>
+          <span style={{ color: p.age > 30 ? 'var(--orange)' : 'var(--label-3)', fontWeight: 600 }}>
+            {p.age > 30 ? 'engaged' : 'dormant'}
+          </span>
+          <span style={{ color: 'var(--label-2)' }}>95% confidence band</span>
+          <span style={{ color: 'var(--label)', fontFamily: 'var(--mono)', fontWeight: 600 }}>
+            [{fmt.gv(p.gp.ci_low)}, {fmt.gv(p.gp.ci_high)}]
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const StatsCard = ({ p }) => {
+  const cells = p.role === 'batter' ? [
+    ['PA', p.stats.pa], ['wOBA', p.stats.woba], ['xwOBA', p.stats.xwoba], ['Exit Velo', p.stats.ev],
+    ['BB%', p.stats.bb_pct.toFixed(1)], ['K%', p.stats.k_pct.toFixed(1)], ['Barrel%', p.stats.barrel_pct.toFixed(1)], ['HardHit%', p.stats.hardhit_pct.toFixed(1)],
+  ] : [
+    ['IP', p.stats.ip], ['ERA', p.stats.era], ['FIP', p.stats.fip], ['xERA', p.stats.xera],
+    ['K%', p.stats.k_pct.toFixed(1)], ['BB%', p.stats.bb_pct.toFixed(1)], ['Whiff%', p.stats.whiff_pct.toFixed(1)], ['Velo', p.stats.velo],
+  ];
+  return (
+    <div className="card">
+      <div className="card-head">
+        <div className="card-title">Traditional stats · 2025</div>
+        <div className="card-meta">source</div>
+      </div>
+      <div className="kv">
+        {cells.map(([l, v]) => (
+          <div className="kv-cell" key={l}>
+            <div className="kv-label">{l}</div>
+            <div className="kv-val">{v}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const NarrativeCard = ({ p }) => (
+  <div className="card">
+    <div className="card-head">
+      <div className="card-title">Model commentary</div>
+      <div className="card-meta">auto-written</div>
+    </div>
+    <div className="card-body">
+      <div className="narrative">{p.narrative}</div>
+    </div>
+  </div>
+);
+
+Object.assign(window, { PlayerDetail });
+</script>
+
+<script type="text/babel" data-presets="react">
+/* ——— Compare ——— */
+const Compare = ({ players, leftId, rightId, setLeft, setRight }) => {
+  const L = players.find(p => p.id === leftId);
+  const R = players.find(p => p.id === rightId);
+  if (!L || !R) return null;
+  const ncsL = (L.layers.L6_ncs ?? L.layers.L6_tcs).value;
+  const ncsR = (R.layers.L6_ncs ?? R.layers.L6_tcs).value;
+  const rows = [
+    { label: 'GRAVITON Value',  l: L.gv,                       r: R.gv,                       max: 10, fmt: v => v.toFixed(2) },
+    { label: 'Classic WAR',     l: L.war,                      r: R.war,                      max: 10, fmt: v => v.toFixed(2) },
+    { label: 'Signal strength', l: L.layers.L3_sf.value,       r: R.layers.L3_sf.value,       max: 1,  fmt: v => (v*100).toFixed(0)+'%' },
+    { label: 'Decision quality',l: L.layers.L4_dqs.value,      r: R.layers.L4_dqs.value,      max: 1,  fmt: v => (v*100).toFixed(0)+'%' },
+    { label: 'Clutch value',    l: Math.abs(L.layers.L5_lwiv.raw), r: Math.abs(R.layers.L5_lwiv.raw), max: 12, fmt: v => v.toFixed(1) },
+    { label: 'Network effect',  l: ncsL,                       r: ncsR,                       max: 1.5, fmt: v => v.toFixed(2)+'×' },
+    { label: '3-yr projection', l: L.gp.y3,                    r: R.gp.y3,                    max: 10, fmt: v => v.toFixed(2) },
+  ];
+  return (
+    <div className="container">
+      <div className="page-head">
+        <div className="eyebrow">Head-to-head</div>
+        <h1 className="page-title">Compare players</h1>
+        <p className="page-sub">Every layer, side by side. Bars are normalized so the two players start from the center.</p>
+      </div>
+      <div className="compare-head">
+        <Picker p={L} all={players} onPick={setLeft} accent="var(--blue)" />
+        <div className="compare-vs">vs</div>
+        <Picker p={R} all={players} onPick={setRight} accent="var(--green)" />
+      </div>
+      <div className="card">
+        <div className="card-head">
+          <div className="card-title">Layer comparison</div>
+          <div className="card-meta">normalized</div>
+        </div>
+        <div>
+          <div className="compare-row" style={{ borderBottom: '1px solid var(--hairline-2)', color: 'var(--label-3)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <div className="compare-name l">{L.name}</div>
+            <div className="compare-label">Metric</div>
+            <div className="compare-name r">{R.name}</div>
+          </div>
+          {rows.map(row => {
+            const lp = row.l / row.max;
+            const rp = row.r / row.max;
+            return (
+              <div className="compare-row" key={row.label}>
+                <div className="compare-name l">{L.team}</div>
+                <div className="compare-val l" style={{ color: lp > rp ? 'var(--blue)' : 'var(--label-2)' }}>
+                  {row.fmt(row.l)}
+                </div>
+                <div className="compare-bar-wrap">
+                  <div className="compare-label" style={{ position: 'absolute', top: -8, zIndex: 2, background: 'var(--surface)', padding: '0 10px', borderRadius: 999 }}>
+                    {row.label}
+                  </div>
+                  <div className="compare-bar">
+                    <div className="left" style={{ width: (lp * 50) + '%' }}/>
+                    <div className="right" style={{ width: (rp * 50) + '%' }}/>
+                    <div className="mid"/>
+                  </div>
+                </div>
+                <div className="compare-val r" style={{ color: rp > lp ? 'var(--green)' : 'var(--label-2)' }}>
+                  {row.fmt(row.r)}
+                </div>
+                <div className="compare-name r">{R.team}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div style={{ marginTop: 28, padding: 22, background: 'var(--surface)', border: '1px solid var(--hairline-2)', borderRadius: 'var(--r-lg)', display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontSize: 12, color: 'var(--label-3)', fontWeight: 500, letterSpacing: '0.02em', textTransform: 'uppercase' }}>Skill similarity</div>
+          <div style={{ fontSize: 15, color: 'var(--label-2)', marginTop: 4 }}>How close their 14-D profiles are · lower = more similar.</div>
+        </div>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <span style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em', fontFamily: 'var(--sans)', fontVariantNumeric: 'tabular-nums' }}>
+            {manifoldDistance(L, R).toFixed(1)}
+          </span>
+          <span style={{ fontSize: 13, color: 'var(--label-3)' }}>units</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+const Picker = ({ p, all, onPick, accent }) => (
+  <div className="picker">
+    <select className="ghost" value={p.id} onChange={(e) => onPick(Number(e.target.value))} style={{ width: '100%', marginBottom: 16 }}>
+      {all.map(pp => <option key={pp.id} value={pp.id}>{pp.name} · {pp.team} · {pp.role === 'batter' ? 'BAT' : 'PIT'}</option>)}
+    </select>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      <div className="avatar" style={{ width: 52, height: 52, fontSize: 16, borderColor: accent, boxShadow: `0 0 0 3px color-mix(in oklab, ${accent} 20%, transparent)` }}>
+        {initials(p.name)}
+      </div>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: '-0.015em' }}>{p.name}</div>
+        <div style={{ fontSize: 12, color: 'var(--label-3)', marginTop: 2 }}>{p.team} · {p.pos} · age {p.age}</div>
+      </div>
+      <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.03em', color: accent, fontVariantNumeric: 'tabular-nums' }}>
+        {fmt.gv(p.gv)}
+      </div>
+    </div>
+  </div>
+);
+const manifoldDistance = (A, B) => {
+  const a = A.layers.L2_manifold.coord;
+  const b = B.layers.L2_manifold.coord;
+  let s = 0;
+  for (let i = 0; i < a.length; i++) { s += (a[i] - b[i]) ** 2; }
+  return Math.sqrt(s);
+};
+window.Compare = Compare;
+</script>
+
+<script type="text/babel" data-presets="react">
+/* ——— Methodology ——— */
+const METHOD = [
+  {
+    id: 'L1', tag: 'Layer 1', title: 'Situation Value',
+    plain: 'Not every run is worth the same. A home run in a tie game in the 9th is more valuable than one in a 10-run blowout. Classic stats ignore this; GRAVITON doesn\'t.',
+    expert: 'The existing RE24 run-expectancy matrix has 24 cells: 8 base states × 3 out states. GRAVITON\'s tensor has 504 cells, adding score differential as a third dimension. Each event is credited with the change in expected runs from the exact game state it happened in.',
+    eq: 'T_{ijk} = E[runs | base_state=i, outs=j, score_diff=k]\nT ∈ ℝ^(8 × 3 × 21)   · 504 cells, vs RE24\'s 24\nFit via OLS on ~500K plate-appearance outcomes over 5+ years.'
+  },
+  {
+    id: 'L2', tag: 'Layer 2', title: 'Skill Fingerprint',
+    plain: 'Every player has a unique mix of skills — how hard they hit, how well they see pitches, how fast they run. GRAVITON places each player as a point in 14-dimensional skill space. Two players close together have similar games.',
+    expert: 'The manifold P ⊂ ℝ¹⁴ includes exit-velocity mean/std, launch-angle mean/std, sprint speed, barrel rate, chase rate, whiff rate, hard-hit rate, directional spray (pull/center/oppo), zone-contact rate, and pitch-type differential. Geodesic (not Euclidean) distance gives a true skill-similarity measure; the curvature of the manifold encodes which skill combinations co-occur and which don\'t.',
+    eq: 'M_P ⊂ ℝ^14\nP = (μ_EV, σ_EV, μ_LA, σ_LA, SS, BR, CR, WR, HHR, p_pull, p_cent, p_opp, ZCR, PD)\nd_geo(P₁, P₂) = inf_γ ∫ |γ′(t)| dt'
+  },
+  {
+    id: 'L3', tag: 'Layer 3', title: 'Signal vs Luck',
+    plain: 'Over a short stretch, almost anyone can get hot. The model uses Bayesian filtering to estimate what fraction of a player\'s results are repeatable skill vs. random variance. A Skill Fraction of 0.85 means 85% of this output will show up again next year.',
+    expert: 'Skill θ_t is a latent variable in a Kalman state-space. Process noise Q_t varies with age, mechanical-change deltas, and injury burden. Observation noise R_t is calibrated from historical regression to the mean. The posterior at each timestep gives a signal-to-total variance ratio used as the SF multiplier everywhere downstream.',
+    eq: 'θ_t = θ_{t−1} + η_t,        η_t ~ N(0, Q_t)\ny_t = f(θ_t) + ε_t,        ε_t ~ N(0, R_t)\nθ_{t|t} = θ_{t|t−1} + K_t(y_t − f(θ_{t|t−1}))\nSF_t = Var(skill) / (Var(skill) + Var(luck))'
+  },
+  {
+    id: 'L4', tag: 'Layer 4', title: 'Decision Quality',
+    plain: 'Two batters can end up with the same walk rate — but one is being patient on strikes while the other is flailing on balls. GRAVITON scores every swing decision against the mathematically optimal one given the count and the specific pitch. A perfect hitter scores 1.00.',
+    expert: 'For each pitch-in-context, GRAVITON computes ODD — the Optimal Decision Distribution, derived from run-value expectation for swing vs. take across every pitch type, location, and count. The batter\'s actual choice is scored via KL-divergence from ODD, normalized by ODD\'s own entropy so the scale is bounded in [0, 1].',
+    eq: 'DQS = 1 − KL(D_actual ‖ D_optimal) / H(D_optimal)\nKL(P ‖ Q) = Σ_x P(x) · log(P(x) / Q(x))\nDQS ∈ [0, 1],  1.0 = perfect decisions'
+  },
+  {
+    id: 'L5', tag: 'Layer 5', title: 'Clutch Contribution',
+    plain: 'This is the core value computation: every event\'s swing in run expectation and win probability, multiplied by how important the moment was (leverage), and adjusted for opponent strength and the skill-vs-luck fraction.',
+    expert: 'Leverage Index (LI_t) captures the win-probability swing per unit of run change at the current game state. Information Value (IV_t) blends run and win deltas, scaled by opponent quality. Multiplied by the Layer 3 skill fraction, it yields a per-event currency that aggregates into the final score.',
+    eq: 'IV_t   = sign(ΔRE_t + α·ΔWP_t) · |ΔRE_t + α·ΔWP_t| · OQA_t\nLWIV_t = LI_t · IV_t · SF_t\nOQA_t  = 1 + β · (pitcher_SIERA_pctile − 0.5)\nα = 0.4,  β = 0.3'
+  },
+  {
+    id: 'L6', tag: 'Layer 6', title: 'Network Effect',
+    plain: 'A great #3 hitter makes the #4 hitter better because pitchers can\'t pitch around him. A great fastball makes a slider better because it tunnels off it. GRAVITON models the lineup (or arsenal) as a network and uses PageRank to measure who lifts everyone else.',
+    expert: 'For batters: the lineup is a directed weighted graph G = (V, E, W) where edges capture sequential protection effects fit from multilevel regression of downstream walk rate and pitch-type frequency on preceding batters. For pitchers: a tunneling graph over the arsenal scores how well each pitch resembles others at release before diverging at decision.',
+    eq: 'NCS_i = (1−d)/N + d · Σ_{j→i} (NCS_j / out_degree(j))\nd = 0.85,  N = 9 (lineup)\nW_{ij} = Δwalk_rate(j) when preceded by i, fit via multilevel regression'
+  },
+  {
+    id: 'L7', tag: 'Layer 7', title: 'Career Arc',
+    plain: 'A 24-year-old on the rise is not the same asset as a 35-year-old on the decline — even if their numbers match today. GRAVITON models each career as a differential equation that captures growth, natural peak, and age-related decline, then projects the next 3 years.',
+    expert: 'Career value S(t) follows logistic growth with injury perturbation. The development coefficient a(t) peaks at ages 26–28. The decay coefficient b(t) accelerates after age 30. The injury term c(t)·S·I(t) draws from a cumulative-workload hazard model. The 3-year GP projection is the mean over the forward-integrated path.',
+    eq: 'dS/dt = a(t)·S − b(t)·S² − c(t)·S·I(t)\nGP(τ) = (1/τ) · ∫_T^{T+τ} S(t) dt'
+  },
+  {
+    id: 'MASTER', tag: 'Master', title: 'Putting it together',
+    plain: 'GRAVITON averages the per-event clutch value, multiplied by decision quality and the network effect, over every event the player was part of — with recent events weighted more heavily. Pitcher math is identical but inverted: pitchers win by reducing what the batter would have done.',
+    expert: 'The master equation is a recency-weighted sum over all events, combining the multiplicative stack: clutch contribution (Layer 5), decision quality (Layer 4), and network effect (Layer 6). The time-decay kernel γ has a half-life of 60 days, balancing stability against responsiveness to in-season form.',
+    eq: 'GV_batter  = (1/N) · Σ_{t=1}^{N}  LWIV_t · DQS_t · NCS · e^{−γ(T−t)}\nGV_pitcher = (1/M) · Σ_{t=1}^{M} −LWIV_t · DQS_t · TCS · e^{−γ(T−t)}\nγ calibrated to a 60-day relevance half-life.'
+  }
+];
+
+const Methodology = () => {
+  const [active, setActive] = React.useState('L1');
+  return (
+    <div className="container">
+      <div className="page-head">
+        <div className="eyebrow">The engine, explained</div>
+        <h1 className="page-title">How GRAVITON works</h1>
+        <p className="page-sub">
+          Seven layers, one score. Each layer answers a specific question that traditional stats don't —
+          and feeds into the final Value number. Jump to any layer.
+        </p>
+      </div>
+      <div className="method">
+        <nav className="method-toc">
+          {METHOD.map(m => (
+            <a key={m.id} href={'#' + m.id} className={active === m.id ? 'on' : ''}
+               onClick={() => setActive(m.id)}>
+              {m.tag} · {m.title}
+            </a>
+          ))}
+        </nav>
+        <div>
+          {METHOD.map(m => (
+            <section id={m.id} key={m.id}>
+              <span className="tag-pill">{m.tag}</span>
+              <h3>{m.title}</h3>
+              <p className="plain-summary">{m.plain}</p>
+              <p className="expert-body">{m.expert}</p>
+              <div className="formula">{m.eq}</div>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+window.Methodology = Methodology;
+</script>
+
+<script type="text/babel" data-presets="react">
+/* ——— App root ——— */
+const { useState, useEffect } = React;
+
+const ThemePanel = ({ open, onClose, accent, setAccent }) => {
+  const swatches = [
+    ['green',  '#30D158'],
+    ['blue',   '#0A84FF'],
+    ['purple', '#BF5AF2'],
+    ['orange', '#FF9F0A'],
+    ['pink',   '#FF375F'],
+    ['teal',   '#64D2FF'],
+  ];
+  return (
+    <div className={'theme-panel ' + (open ? 'open' : '')}>
+      <div className="theme-head">
+        <h4>Appearance</h4>
+        <button onClick={onClose}>×</button>
+      </div>
+      <div className="theme-body">
+        <div className="theme-row">
+          <span>Accent color</span>
+          <div className="swatches">
+            {swatches.map(([name, col]) => (
+              <div key={name}
+                className={'swatch ' + (accent === name ? 'on' : '')}
+                style={{ background: col }}
+                onClick={() => setAccent(name)} />
+            ))}
+          </div>
+        </div>
+        <div style={{ fontSize: 11, color: 'var(--label-3)', letterSpacing: '0.02em', marginTop: 6 }}>
+          Accent drives highlights, value numbers, and the trend lines throughout the app.
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const App = () => {
+  const players = window.GRAVITON_PLAYERS;
+  const [tab, setTab] = useState(() => localStorage.getItem('gv:tab') || 'leaderboard');
+  const [season, setSeason] = useState(2025);
+  const [filter, setFilter] = useState('all');
+  const [sort, setSort] = useState('gv');
+  const [selected, setSelected] = useState(() => Number(localStorage.getItem('gv:sel')) || 660670);
+  const [leftId, setLeftId] = useState(660670);
+  const [rightId, setRightId] = useState(808967);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [accent, setAccent] = useState(() => localStorage.getItem('gv:accent') || 'green');
+
+  useEffect(() => { localStorage.setItem('gv:tab', tab); }, [tab]);
+  useEffect(() => { localStorage.setItem('gv:sel', String(selected)); }, [selected]);
+  useEffect(() => { localStorage.setItem('gv:accent', accent); }, [accent]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const palette = {
+      green:  ['#30D158', 'rgba(48, 209, 88, 0.18)'],
+      blue:   ['#0A84FF', 'rgba(10, 132, 255, 0.18)'],
+      purple: ['#BF5AF2', 'rgba(191, 90, 242, 0.18)'],
+      orange: ['#FF9F0A', 'rgba(255, 159, 10, 0.18)'],
+      pink:   ['#FF375F', 'rgba(255, 55, 95, 0.18)'],
+      teal:   ['#64D2FF', 'rgba(100, 210, 255, 0.18)'],
+    };
+    const [c, soft] = palette[accent] || palette.green;
+    root.style.setProperty('--accent', c);
+    root.style.setProperty('--accent-soft', soft);
+  }, [accent]);
+
+  const selectedPlayer = players.find(p => p.id === selected);
+
+  return (
+    <>
+      <Chrome tab={tab} setTab={setTab} season={season} setSeason={setSeason} />
+      {tab === 'leaderboard' && (
+        <Leaderboard players={players} filter={filter} setFilter={setFilter}
+          sort={sort} setSort={setSort}
+          onPick={(id) => { setSelected(id); setTab('player'); }} />
+      )}
+      {tab === 'player' && (
+        <PlayerDetail p={selectedPlayer}
+          onBack={() => setTab('leaderboard')}
+          onCompare={() => { setLeftId(selected); setTab('compare'); }} />
+      )}
+      {tab === 'compare' && (
+        <Compare players={players} leftId={leftId} rightId={rightId}
+          setLeft={setLeftId} setRight={setRightId} />
+      )}
+      {tab === 'method' && <Methodology />}
+
+      <div className="container">
+        <div className="footer">
+          <span>graviton · 2025 season · sample {players.length} players</span>
+          <span>GV = ⟨ LWIV · DQS · NCS · e^(−γΔt) ⟩</span>
+        </div>
+      </div>
+
+      <button className="theme-toggle" onClick={() => setThemeOpen(v => !v)} title="Appearance">
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <circle cx="9" cy="9" r="6" stroke="currentColor" strokeWidth="1.5"/>
+          <path d="M9 3v12M3 9h12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+        </svg>
+      </button>
+      <ThemePanel open={themeOpen} onClose={() => setThemeOpen(false)} accent={accent} setAccent={setAccent} />
+    </>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
